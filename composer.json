@@ -1,0 +1,67 @@
+{
+    "name": "simple/craft-block-peek",
+    "description": "Matrix block previews for the Craft CMS 5 control panel: editors see what a block looks like before they add it. Upload images from a block or Utilities, or keep them in Git.",
+    "type": "craft-plugin",
+    "version": "1.1.0",
+    "keywords": [
+        "craft",
+        "cms",
+        "craftcms",
+        "craft-plugin",
+        "matrix",
+        "preview",
+        "block",
+        "entry types"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Simple",
+            "homepage": "https://simple.com.au"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/SimpleIM/Block-Peek/issues",
+        "source": "https://github.com/SimpleIM/Block-Peek",
+        "docs": "https://github.com/SimpleIM/Block-Peek/blob/main/README.md"
+    },
+    "require": {
+        "php": "^8.2",
+        "craftcms/cms": "^5.8.0"
+    },
+    "require-dev": {
+        "craftcms/ecs": "dev-main",
+        "craftcms/phpstan": "dev-main",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "simple\\blockpeek\\": "src/"
+        }
+    },
+    "extra": {
+        "handle": "block-peek",
+        "name": "Block Peek",
+        "developer": "Simple",
+        "developerUrl": "https://simple.com.au",
+        "documentationUrl": "https://github.com/SimpleIM/Block-Peek/blob/main/README.md",
+        "changelogUrl": "https://raw.githubusercontent.com/SimpleIM/Block-Peek/main/CHANGELOG.md",
+        "class": "simple\\blockpeek\\Plugin"
+    },
+    "scripts": {
+        "check-cs": "ecs check --ansi",
+        "fix-cs": "ecs check --ansi --fix",
+        "phpstan": "phpstan --memory-limit=1G"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true,
+            "craftcms/plugin-installer": true
+        },
+        "platform": {
+            "php": "8.2"
+        }
+    }
+}

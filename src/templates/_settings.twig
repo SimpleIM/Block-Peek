@@ -1,0 +1,138 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% macro configWarning(setting, overrides) %}
+  {% if setting in overrides %}
+    {{ 'This is being overridden by the `{setting}` setting in `config/block-peek.php`.'|t('block-peek', {setting: setting})|md(inlineOnly=true) }}
+  {% endif %}
+{% endmacro %}
+{% from _self import configWarning %}
+
+<p>
+  <a class="go" href="{{ cpUrl('utilities/block-peek') }}">{{ 'Manage the preview images'|t('block-peek') }}</a>
+</p>
+
+<hr>
+
+{{ forms.lightswitchField({
+  label: 'Show previews'|t('block-peek'),
+  instructions: 'Turn this off to hide the previews without uninstalling the plugin.'|t('block-peek'),
+  id: 'enabled',
+  name: 'enabled',
+  on: settings.enabled,
+  disabled: 'enabled' in overrides,
+  warning: 'enabled' in overrides ? configWarning('enabled', overrides)|trim : null,
+}) }}
+
+{{ forms.radioGroupField({
+  label: 'Image storage'|t('block-peek'),
+  instructions: 'Where the preview images are kept.'|t('block-peek'),
+  id: 'storage',
+  name: 'storage',
+  value: settings.storage,
+  options: [
+    {
+      label: 'Project files: committed to Git and deployed with the site. Images are uploaded locally, or on staging and live too if you choose a live uploads volume.'|t('block-peek'),
+      value: 'files',
+    },
+    {
+      label: 'Asset volume: stored per environment. Images can be uploaded on any environment, including live.'|t('block-peek'),
+      value: 'volume',
+    },
+  ],
+  toggle: true,
+  targetPrefix: 'storage-',
+  disabled: 'storage' in overrides,
+  warning: 'storage' in overrides ? configWarning('storage', overrides)|trim : null,
+}) }}
+
+<div id="storage-files"{% if settings.storage != 'files' %} class="hidden"{% endif %}>
+  {{ forms.autosuggestField({
+    label: 'Project folder'|t('block-peek'),
+    instructions: 'The folder the images are in. Aliases like `@config` work.'|t('block-peek'),
+    id: 'imagesPath',
+    name: 'imagesPath',
+    value: settings.imagesPath,
+    suggestEnvVars: true,
+    suggestAliases: true,
+    placeholder: '@config/block-peek',
+    errors: settings.getErrors('imagesPath'),
+    disabled: 'imagesPath' in overrides,
+    warning: 'imagesPath' in overrides ? configWarning('imagesPath', overrides)|trim : null,
+  }) }}
+
+  {% if volumes is not empty %}
+    {{ forms.selectField({
+      label: 'Live uploads volume'|t('block-peek'),
+      instructions: 'Lets people upload images on staging and live, where the project files can’t change. Uploaded images are saved in this volume and used instead of the project image for that block type. Removing one brings the project image back. Leave empty to only allow uploads locally.'|t('block-peek'),
+      id: 'liveVolume',
+      name: 'liveVolume',
+      value: settings.liveVolume,
+      options: [{label: 'None: only upload locally'|t('block-peek'), value: ''}]|merge(volumes),
+      errors: settings.getErrors('liveVolume'),
+      disabled: 'liveVolume' in overrides,
+      warning: 'liveVolume' in overrides ? configWarning('liveVolume', overrides)|trim : null,
+    }) }}
+
+    {{ forms.textField({
+      label: 'Folder in the live uploads volume'|t('block-peek'),
+      instructions: 'Leave blank to use the top of the volume.'|t('block-peek'),
+      id: 'liveVolumePath',
+      name: 'liveVolumePath',
+      value: settings.liveVolumePath,
+      placeholder: 'block-peek',
+      errors: settings.getErrors('liveVolumePath'),
+      disabled: 'liveVolumePath' in overrides,
+      warning: 'liveVolumePath' in overrides ? configWarning('liveVolumePath', overrides)|trim : null,
+    }) }}
+  {% endif %}
+</div>
+
+<div id="storage-volume"{% if settings.storage != 'volume' %} class="hidden"{% endif %}>
+  {% if volumes is empty %}
+    <p class="warning has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span class="visually-hidden">{{ 'Warning'|t('app') }}: </span>
+      <span>{{ 'There are no asset volumes yet.'|t('block-peek') }}</span>
+    </p>
+  {% else %}
+    {{ forms.selectField({
+      label: 'Volume'|t('block-peek'),
+      instructions: 'The asset volume the images are uploaded to. A volume the editors don’t use, or one that isn’t shown in the Assets section, works best.'|t('block-peek'),
+      id: 'volume',
+      name: 'volume',
+      value: settings.volume,
+      options: [{label: 'Choose a volume'|t('block-peek'), value: ''}]|merge(volumes),
+      errors: settings.getErrors('volume'),
+      disabled: 'volume' in overrides,
+      warning: 'volume' in overrides ? configWarning('volume', overrides)|trim : null,
+    }) }}
+
+    {{ forms.textField({
+      label: 'Folder in the volume'|t('block-peek'),
+      instructions: 'Leave blank to use the top of the volume.'|t('block-peek'),
+      id: 'volumePath',
+      name: 'volumePath',
+      value: settings.volumePath,
+      placeholder: 'block-peek',
+      class: 'code',
+      errors: settings.getErrors('volumePath'),
+      disabled: 'volumePath' in overrides,
+      warning: 'volumePath' in overrides ? configWarning('volumePath', overrides)|trim : null,
+    }) }}
+  {% endif %}
+</div>
+
+{{ forms.textField({
+  label: 'Maximum image width'|t('block-peek'),
+  instructions: 'Uploaded images wider than this are scaled down. 960 px keeps previews sharp on retina screens.'|t('block-peek'),
+  id: 'maxImageWidth',
+  name: 'maxImageWidth',
+  type: 'number',
+  min: 200,
+  max: 4000,
+  size: 6,
+  value: settings.maxImageWidth,
+  errors: settings.getErrors('maxImageWidth'),
+  disabled: 'maxImageWidth' in overrides,
+  warning: 'maxImageWidth' in overrides ? configWarning('maxImageWidth', overrides)|trim : null,
+}) }}

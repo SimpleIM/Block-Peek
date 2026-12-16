@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/SimpleIM/Block-Peek#readme
+    about: How to install, add images, and configure Block Peek.
+  - name: Craft Discord
+    url: https://craftcms.com/discord
+    about: Community discussion and help with Craft CMS.

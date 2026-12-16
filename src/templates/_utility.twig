@@ -1,0 +1,368 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% set accept = 'image/webp,image/png,image/jpeg' %}
+{% set total = blockTypes|length %}
+{% set withImage = blockTypes|filter(t => t.image)|length %}
+{% set missing = total - withImage %}
+{% set percent = total ? (withImage / total * 100)|round : 0 %}
+{% set isFiles = settings.storage == 'files' %}
+{% set isLayered = storage.uploadsToVolume is defined %}
+{% set projectPath = isLayered ? storage.describeFiles() : storage.describe() %}
+
+{% macro uploadForm(label, type, field, accept, primary) %}
+  <form method="post" enctype="multipart/form-data" class="bp-inline-form" data-bp-upload>
+    {{ csrfInput() }}
+    {{ actionInput('block-peek/images/upload') }}
+    {{ redirectInput('utilities/block-peek') }}
+    {{ hiddenInput('type', type) }}
+    {% if field %}{{ hiddenInput('field', field) }}{% endif %}
+    <label class="btn small{{ primary ? ' submit' }}">
+      {{ label }}
+      <input type="file" name="image" accept="{{ accept }}" class="visually-hidden" data-block-peek-autosubmit>
+    </label>
+  </form>
+{% endmacro %}
+
+{% macro removeForm(path, confirm, previews) %}
+  {% if previews.canDeleteImage(path) %}
+  {% set restores = previews.restoresProjectImage(path) %}
+  <form method="post" class="bp-inline-form">
+    {{ csrfInput() }}
+    {{ actionInput('block-peek/images/delete') }}
+    {{ redirectInput('utilities/block-peek') }}
+    {{ hiddenInput('path', path) }}
+    <button type="submit" class="btn small"
+      data-block-peek-confirm="{{ restores ? 'Remove the uploaded image and use the project image again?'|t('block-peek') : confirm }}"
+      {% if restores %}title="{{ 'Remove the image uploaded here and go back to the one in the project files'|t('block-peek') }}"{% endif %}>
+      {{ restores ? 'Use project image'|t('block-peek') : 'Remove'|t('block-peek') }}
+    </button>
+  </form>
+  {% endif %}
+{% endmacro %}
+
+{% macro sourceBadge(path, previews) %}
+  {% if previews.getImageSource(path) == 'volume' %}
+    <span class="bp-source" title="{{ 'Uploaded on this environment and saved in the live uploads volume. It’s used instead of any image in the project files.'|t('block-peek') }}">{{ 'Uploaded here'|t('block-peek') }}</span>
+  {% endif %}
+{% endmacro %}
+
+{% from _self import uploadForm, removeForm, sourceBadge %}
+
+<div class="block-peek-utility">
+
+  {# ── Header ──────────────────────────────────────────────────────────── #}
+  <div class="bp-header">
+    <div class="bp-header__intro">
+      <h2>{{ 'Block previews'|t('block-peek') }}</h2>
+      <p>{{ 'Help editors pick the right block. Each block type gets a picture of what it looks like and a short description. Editors see them when they hover a block type in the “New entry” menu, or the eye button on a block.'|t('block-peek') }}</p>
+      <p class="bp-scope">
+        <strong>{{ 'What it covers:'|t('block-peek') }}</strong>
+        {{ 'every Matrix field on the site, and every block type in them, including Matrix fields inside blocks. One image per block type is used in every field that has it. Other fields (text, assets, CKEditor) don’t get previews.'|t('block-peek') }}
+      </p>
+    </div>
+    <div class="bp-progress" role="group" aria-label="{{ 'Progress'|t('block-peek') }}">
+      <div class="bp-progress__numbers">
+        <strong>{{ withImage }}</strong><span>/ {{ total }}</span>
+      </div>
+      <div class="bp-progress__label">{{ 'block types have a preview'|t('block-peek') }}</div>
+      <div class="bp-progress__bar" role="progressbar" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100">
+        <span style="width: {{ percent }}%"></span>
+      </div>
+    </div>
+  </div>
+
+  {# ── Notices ─────────────────────────────────────────────────────────── #}
+  {% if not settings.enabled %}
+    <p class="warning has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span>{{ 'Previews are turned off, so editors don’t see them. Turn them on in the settings.'|t('block-peek') }}</span>
+    </p>
+  {% endif %}
+  {% if not hasPermission %}
+    <p class="notice has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span>{{ 'You can look, but you need the “Manage preview images” permission to change the images.'|t('block-peek') }}</span>
+    </p>
+  {% elseif not canManage %}
+    <p class="notice has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span>{{ storage.notWritableReason() }}</span>
+    </p>
+  {% elseif isLayered and storage.uploadsToVolume() %}
+    <p class="notice has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span>{{ 'Images you upload here are saved in the {volume} and used instead of the images in the project files. They stay on this environment only: to use one on every site, download it and add it to `{path}` locally.'|t('block-peek', {volume: storage.describeVolume(), path: projectPath})|md(inlineOnly=true) }}</span>
+    </p>
+  {% endif %}
+
+  {# ── How to add images ──────────────────────────────────────────────── #}
+  <details class="bp-howto"{% if withImage == 0 %} open{% endif %}>
+    <summary>
+      <span class="bp-howto__title">{{ 'How to add preview images'|t('block-peek') }}</span>
+      <span class="bp-howto__hint">{{ 'Three ways, all saved to the same place'|t('block-peek') }}</span>
+    </summary>
+    <div class="bp-howto__grid">
+      <div class="bp-howto__card">
+        <div class="bp-howto__step">1</div>
+        <h4>{{ 'Upload them here'|t('block-peek') }}</h4>
+        <p>{{ 'Click Upload on a block type below, or drag an image onto its card. You can also upload straight from an entry: blocks without a preview show a faded eye button.'|t('block-peek') }}</p>
+        <p class="light">{{ 'Images wider than {width} px are scaled down and saved as WebP.'|t('block-peek', {width: settings.maxImageWidth}) }}</p>
+      </div>
+      <div class="bp-howto__card">
+        <div class="bp-howto__step">2</div>
+        <h4>{{ 'Crop them from Figma with Claude'|t('block-peek') }}</h4>
+        <p>{{ 'Optional. Needs Claude Code with the `/block-preview` skill. In this project, run:'|t('block-peek')|md(inlineOnly=true) }}</p>
+        <pre class="bp-code"><code>/block-preview &lt;Figma link&gt;</code></pre>
+        <ol>
+          <li>{{ 'Claude runs `craft block-peek/status` to see which block types need an image.'|t('block-peek')|md(inlineOnly=true) }}</li>
+          <li>{{ 'It finds each block’s component in the Figma file, takes a screenshot of it, and shows you the crops to check.'|t('block-peek') }}</li>
+          <li>{{ 'It saves them in `{path}`, named after each block type, ready to commit.'|t('block-peek', {path: projectPath})|md(inlineOnly=true) }}</li>
+        </ol>
+        <p class="light">{{ 'It does every block type that’s missing an image in one go, and asks which ones to include before it starts. To do only some, name them after the link, e.g. `/block-preview <link> heading video`. Link to the Figma frame or page that holds the content blocks.'|t('block-peek')|md(inlineOnly=true) }}</p>
+      </div>
+      <div class="bp-howto__card">
+        <div class="bp-howto__step">3</div>
+        <h4>{{ 'Export them yourself'|t('block-peek') }}</h4>
+        <p>{{ 'Export each block from Figma (or screenshot it on the site) and name it after the block type’s handle, shown on each card below:'|t('block-peek') }}</p>
+        <pre class="bp-code"><code>heroBanner.webp
+contentBlocks/heroBanner.webp</code></pre>
+        <p>{{ 'The second one is only used in the field with the handle `contentBlocks`.'|t('block-peek')|md(inlineOnly=true) }}
+          {% if isFiles %}
+            {{ 'Upload them here, or put them in `{path}` and commit them.'|t('block-peek', {path: projectPath})|md(inlineOnly=true) }}
+          {% else %}
+            {{ 'Then upload them here.'|t('block-peek') }}
+          {% endif %}
+        </p>
+        <p class="light">{{ 'About 960 px wide, WebP or PNG.'|t('block-peek') }}</p>
+      </div>
+    </div>
+  </details>
+
+  {% if total == 0 %}
+    <div class="zilch">
+      <p>{{ 'There are no Matrix fields with block types yet.'|t('block-peek') }}</p>
+    </div>
+  {% else %}
+
+    {# ── Toolbar ──────────────────────────────────────────────────────── #}
+    <div class="bp-toolbar">
+      <div class="texticon search icon clearable bp-search">
+        <span class="texticon-icon search" aria-hidden="true"></span>
+        <input type="search" class="text fullwidth" placeholder="{{ 'Search block types'|t('block-peek') }}" aria-label="{{ 'Search block types'|t('block-peek') }}" autocomplete="off" data-bp-search>
+      </div>
+      <div class="btngroup bp-filter" role="group" aria-label="{{ 'Show'|t('block-peek') }}">
+        <button type="button" class="btn active" aria-pressed="true" data-bp-filter="all">{{ 'All'|t('block-peek') }} <span class="bp-count">{{ total }}</span></button>
+        <button type="button" class="btn" aria-pressed="false" data-bp-filter="missing">{{ 'Missing'|t('block-peek') }} <span class="bp-count">{{ missing }}</span></button>
+        <button type="button" class="btn" aria-pressed="false" data-bp-filter="ready">{{ 'Done'|t('block-peek') }} <span class="bp-count">{{ withImage }}</span></button>
+      </div>
+      {% set fieldOptions = [{label: 'All Matrix fields'|t('block-peek'), value: ''}] %}
+      {% for field in fields %}
+        {% if field.getEntryTypes() is not empty %}
+          {% set fieldOptions = fieldOptions|merge([{label: field.name|t('site') ~ ' (' ~ field.handle ~ ')', value: field.handle}]) %}
+        {% endif %}
+      {% endfor %}
+      {{ forms.select({
+        id: 'block-peek-field-filter',
+        options: fieldOptions,
+        inputAttributes: {
+          'aria-label': 'Matrix field'|t('block-peek'),
+          'data-bp-field-filter': true,
+        },
+      }) }}
+      <div class="bp-toolbar__meta">
+        <span class="light">{{ 'Images:'|t('block-peek') }}</span> <code>{{ storage.describe() }}</code>
+        {% if canEditSettings %}
+          · <a href="{{ cpUrl('settings/plugins/block-peek') }}">{{ 'Settings'|t('app') }}</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ── Block types ──────────────────────────────────────────────────── #}
+    <div class="bp-grid" data-bp-grid>
+      {% for type in blockTypes %}
+        {% set fileName = type.image ? type.image.path : type.handle ~ '.webp' %}
+        <article class="bp-card{{ type.image ? '' : ' bp-card--missing' }}"
+          id="block-peek-{{ type.handle }}"
+          data-bp-card
+          data-bp-status="{{ type.image ? 'ready' : 'missing' }}"
+          data-bp-fields=" {{ type.fields|keys|join(' ') }} "
+          data-bp-search-text="{{ (type.name ~ ' ' ~ type.handle ~ ' ' ~ type.fields|join(' ') ~ ' ' ~ type.fields|keys|join(' ') ~ ' ' ~ (type.description ?? ''))|lower }}"
+          {% if canManage %}data-bp-dropzone{% endif %}>
+
+          <div class="bp-card__media">
+            {% if type.image %}
+              <a href="{{ previews.getImageUrl(type.image.path) }}" target="_blank" rel="noopener" title="{{ 'Open full size'|t('block-peek') }}">
+                <img src="{{ previews.getImageUrl(type.image.path) }}" alt="{{ 'Preview: {type}'|t('block-peek', {type: type.name}) }}" loading="lazy">
+              </a>
+            {% else %}
+              <div class="bp-card__empty">
+                {{ iconSvg('image') }}
+                <span>{{ canManage ? 'Drop or paste an image here'|t('block-peek') : 'No preview yet'|t('block-peek') }}</span>
+              </div>
+            {% endif %}
+            {% if canManage %}
+              <div class="bp-card__drop" aria-hidden="true">{{ 'Drop to upload'|t('block-peek') }}</div>
+            {% endif %}
+          </div>
+
+          <div class="bp-card__body">
+            <div class="bp-card__title">
+              {% if type.icon %}
+                <span class="cp-icon small {{ type.color }}" aria-hidden="true">{{ iconSvg(type.icon) }}</span>
+              {% endif %}
+              <h3>{{ type.name }}</h3>
+              {% if type.image %}
+                <span class="bp-badge bp-badge--ready">{{ 'Done'|t('block-peek') }}</span>
+              {% else %}
+                <span class="bp-badge bp-badge--missing">{{ 'Missing'|t('block-peek') }}</span>
+              {% endif %}
+            </div>
+
+            <div class="bp-card__file">
+              <code title="{{ 'Image file name'|t('block-peek') }}">{{ fileName }}</code>
+              {% if type.image %}{{ sourceBadge(type.image.path, previews) }}{% endif %}
+            </div>
+
+            <div class="bp-card__desc">
+                {% if type.descriptionHtml %}
+                  {{ type.descriptionHtml|raw }}
+                {% else %}
+                  <span class="light">{{ 'No description'|t('block-peek') }}</span>
+                {% endif %}
+              </div>
+
+            <div class="bp-card__fields">
+              <span class="bp-card__fields-label">{{ 'Used in'|t('block-peek') }}</span>
+              {% for fieldHandle, fieldName in type.fields %}
+                <span class="bp-pill" title="{{ 'Matrix field “{name}”, handle {handle}'|t('block-peek', {name: fieldName, handle: fieldHandle}) }}">
+                  {{ fieldName }} <code>{{ fieldHandle }}</code>
+                </span>
+              {% endfor %}
+            </div>
+          </div>
+
+          {% if canManage or canEditDescriptions %}
+            <div class="bp-card__actions">
+              {% if canManage %}
+                {{ uploadForm(type.image ? 'Replace'|t('block-peek') : 'Upload'|t('block-peek'), type.handle, null, accept, not type.image) }}
+                {% if type.image %}
+                  {{ removeForm(type.image.path, 'Remove the preview image for {type}?'|t('block-peek', {type: type.name}), previews) }}
+                {% endif %}
+              {% endif %}
+              {% if canEditDescriptions and type.id %}
+                <button type="button" class="btn small bp-desc-toggle" aria-expanded="false" aria-controls="bp-desc-{{ type.handle }}" data-bp-desc-toggle>
+                  {{ type.description ? 'Edit description'|t('block-peek') : 'Add description'|t('block-peek') }}
+                </button>
+              {% endif %}
+            </div>
+            {% if canEditDescriptions and type.id %}
+              <form method="post" class="bp-desc-form" id="bp-desc-{{ type.handle }}" hidden>
+                {{ csrfInput() }}
+                {{ actionInput('block-peek/images/save-description') }}
+                {{ redirectInput('utilities/block-peek#block-peek-' ~ type.handle) }}
+                {{ hiddenInput('entryTypeId', type.id) }}
+                <label class="visually-hidden" for="bp-desc-input-{{ type.handle }}">{{ 'Description'|t('block-peek') }}</label>
+                <textarea class="text fullwidth" rows="3" name="description" id="bp-desc-input-{{ type.handle }}" maxlength="1000"
+                  placeholder="{{ 'When to use this block, in a sentence or two. E.g. “A full-width image with a heading. Use once, at the top of a page.”'|t('block-peek') }}">{{ type.description }}</textarea>
+                <div class="bp-desc-form__footer">
+                  <span class="light">{{ 'Saved to the entry type, so editors also see it in Craft. Markdown links and bold work.'|t('block-peek') }}</span>
+                  <button type="submit" class="btn small submit">{{ 'Save'|t('app') }}</button>
+                </div>
+              </form>
+            {% endif %}
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+    <p class="zilch bp-no-results" hidden data-bp-no-results>{{ 'No block types match.'|t('block-peek') }}</p>
+
+    {# ── Field-specific images ────────────────────────────────────────── #}
+    <section class="bp-section">
+      <h3>{{ 'Images for one Matrix field'|t('block-peek') }}</h3>
+      <p class="light">{{ 'Optional. A block type uses the same image in every Matrix field. If it looks different in one Matrix field (say, Heading in Section Blocks), give it its own image there. It’s used instead of the main image, in that Matrix field only.'|t('block-peek') }}</p>
+
+      {% if fieldImages is not empty %}
+        <div class="bp-list">
+          {% for path, info in fieldImages %}
+            <div class="bp-list__row">
+              <a class="bp-list__thumb" href="{{ previews.getImageUrl(path) }}" target="_blank" rel="noopener">
+                <img src="{{ previews.getImageUrl(path) }}" alt="{{ 'Preview: {type}'|t('block-peek', {type: info.typeName}) }}" loading="lazy">
+              </a>
+              <div class="bp-list__text">
+                <strong>{{ info.typeName }}</strong> <span class="light">{{ 'in'|t('block-peek') }}</span> <strong>{{ info.fieldName }}</strong><br>
+                <code class="light">{{ path }}</code> {{ sourceBadge(path, previews) }}
+              </div>
+              {% if canManage %}
+                <div class="bp-list__actions">
+                  {{ uploadForm('Replace'|t('block-peek'), info.type, info.field, accept, false) }}
+                  {{ removeForm(path, 'Remove the preview image for {type} in {field}?'|t('block-peek', {type: info.typeName, field: info.fieldName}), previews) }}
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if canManage %}
+        <form method="post" enctype="multipart/form-data" class="bp-add">
+          {{ csrfInput() }}
+          {{ actionInput('block-peek/images/upload') }}
+          {{ redirectInput('utilities/block-peek') }}
+
+          {% set options = [] %}
+          {% for field in fields %}
+            {% set entryTypes = field.getEntryTypes() %}
+            {% if entryTypes is not empty %}
+              {% set options = options|merge([{optgroup: 'Matrix field: {name} ({handle})'|t('block-peek', {name: field.name|t('site'), handle: field.handle})}]) %}
+              {% for entryType in entryTypes %}
+                {% set options = options|merge([{label: entryType.name|t('site'), value: field.handle ~ '/' ~ entryType.handle}]) %}
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+
+          {{ forms.select({
+            id: 'block-peek-target',
+            name: 'target',
+            options: [{label: 'Choose a Matrix field and block type'|t('block-peek'), value: ''}]|merge(options),
+            inputAttributes: {
+              'aria-label': 'Matrix field and block type'|t('block-peek'),
+              'data-block-peek-target': true,
+            },
+          }) }}
+          <label class="btn disabled" aria-disabled="true" data-block-peek-add-btn>
+            {{ 'Upload image'|t('block-peek') }}
+            <input type="file" name="image" accept="{{ accept }}" class="visually-hidden" data-block-peek-autosubmit disabled>
+          </label>
+        </form>
+      {% elseif fieldImages is empty %}
+        <p class="light"><em>{{ 'None yet.'|t('block-peek') }}</em></p>
+      {% endif %}
+    </section>
+
+    {# ── Unused images ────────────────────────────────────────────────── #}
+    {% if unused is not empty %}
+      <section class="bp-section">
+        <h3>{{ 'Unused images'|t('block-peek') }}</h3>
+        <p class="light">{{ 'No block shows these. The block type may have been renamed or removed, or it has another image in a preferred format (WebP, then PNG, then JPEG).'|t('block-peek') }}</p>
+        <div class="bp-list">
+          {% for path in unused %}
+            <div class="bp-list__row">
+              <a class="bp-list__thumb" href="{{ previews.getImageUrl(path) }}" target="_blank" rel="noopener">
+                <img src="{{ previews.getImageUrl(path) }}" alt="{{ path }}" loading="lazy">
+              </a>
+              <div class="bp-list__text"><code>{{ path }}</code></div>
+              {% if canManage %}
+                <div class="bp-list__actions">{{ removeForm(path, 'Remove {path}?'|t('block-peek', {path: path}), previews) }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    <p class="bp-footnote light">
+      {{ 'Check what’s missing from the command line with `craft block-peek/status`.'|t('block-peek')|md(inlineOnly=true) }}
+      {% if isFiles and not (isLayered and storage.uploadsToVolume()) %}{{ 'Images are project files: commit them so they deploy with the site.'|t('block-peek') }}{% endif %}
+    </p>
+  {% endif %}
+</div>

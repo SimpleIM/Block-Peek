@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Block Peek isn't working as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you report a bug, please check the [README](https://github.com/SimpleIM/Block-Peek#readme) and search open and closed issues.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What went wrong, and what you expected to happen instead.
+      placeholder: "When I hover a block type in the New entry menu…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: craft-version
+    attributes:
+      label: Craft CMS version
+      description: The exact version, from Utilities → System Report. Not "latest".
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Block Peek version
+      description: The exact version. Not "latest".
+    validations:
+      required: true
+  - type: dropdown
+    id: storage
+    attributes:
+      label: Image storage
+      options:
+        - Project files
+        - Project files + live uploads volume
+        - Asset volume
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Browser, Matrix view mode (blocks, cards, index), other plugins, screenshots, or errors from the browser console or storage/logs.
