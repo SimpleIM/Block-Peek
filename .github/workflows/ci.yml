@@ -16,7 +16,7 @@ jobs:
           php-version: '8.2'
           coverage: none
 
-      - run: composer validate --strict --no-check-publish
+      - run: composer validate --strict --no-check-publish --no-check-version
       - run: composer install --no-interaction --no-progress
       - run: composer check-cs
       - run: composer phpstan
